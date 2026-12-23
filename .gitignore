@@ -1,0 +1,8 @@
+node_modules
+dist
+*.local
+.env
+.env.local
+.vercel
+# Original download; the app serves the audio-only copy in public/audio/.
+src/audio/*.mp4
