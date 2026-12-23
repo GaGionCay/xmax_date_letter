@@ -1,3 +1,4 @@
+import FeedbackForm from '../components/FeedbackForm'
 import FloatingHearts from '../components/FloatingHearts'
 import { confirmationCopy } from '../data/dateOptions'
 import { useTilt } from '../hooks/useTilt'
@@ -58,6 +59,7 @@ export default function ConfirmationPage({ selections, onEdit }: Props) {
         </div>
 
         <p className="text-glow mt-6 font-display text-lg text-cream italic">{confirmationCopy.thanks}</p>
+        <FeedbackForm selections={selections} />
         <button
           type="button"
           onClick={onEdit}

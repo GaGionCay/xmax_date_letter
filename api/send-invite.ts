@@ -74,6 +74,32 @@ function compose(invite: InvitePayload) {
   return { plain, html }
 }
 
+/** The optional note from the confirmation screen. */
+async function sendFeedback(res: ServerResponse, body: Record<string, unknown>, user: string, pass: string) {
+  const feedback = text(body.feedback, 1000)
+  if (!feedback) return reply(res, 400, { error: '"feedback" is required' })
+  const choices = [text(body.where), text(body.when)].filter(Boolean).join(' - ')
+  const context = choices ? `About the date: ${choices}` : ''
+
+  try {
+    const transport = nodemailer.createTransport({ service: 'gmail', auth: { user, pass } })
+    await transport.sendMail({
+      from: `"Noel Letter" <${user}>`,
+      to: process.env.TO_EMAIL || user,
+      subject: `[Noel Date] Feedback${choices ? `: ${choices}` : ''}`.replace(/[\r\n]+/g, ' '),
+      text: [feedback, '', context].join('\n'),
+      html:
+        `<div style="font-family:Georgia,serif;color:#3a2a22;font-size:16px">` +
+        `<p style="white-space:pre-wrap;word-break:break-word">${escapeHtml(feedback)}</p>` +
+        `<p style="font-size:12px;color:#8a7560">${escapeHtml(context)}</p></div>`,
+    })
+    return reply(res, 200, { ok: true })
+  } catch (error) {
+    console.error('send-invite feedback failed:', error)
+    return reply(res, 502, { error: 'Could not send the email.' })
+  }
+}
+
 export default async function handler(req: Request, res: ServerResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
@@ -87,12 +113,16 @@ export default async function handler(req: Request, res: ServerResponse) {
     return reply(res, 500, { error: 'Email is not configured: set GMAIL_USER and GMAIL_APP_PASSWORD.' })
   }
 
-  let invite: InvitePayload
+  let body: unknown
   try {
-    invite = clean(await readJson(req))
+    body = await readJson(req)
   } catch {
     return reply(res, 400, { error: 'Invalid JSON body' })
   }
+  const fields = (body ?? {}) as Record<string, unknown>
+  if (fields.type === 'feedback') return sendFeedback(res, fields, user, pass)
+
+  const invite = clean(body)
   if (!invite.where || !invite.when) return reply(res, 400, { error: '"where" and "when" are required' })
 
   try {
