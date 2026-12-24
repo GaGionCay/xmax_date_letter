@@ -1,7 +1,7 @@
 export type PlaceId = 'coffee' | 'dinner' | 'movie' | 'walk' | 'workshop'
 export type FoodId = 'pizza' | 'sushi' | 'dessert' | 'korean' | 'surprise'
 export type ActivityId = 'games' | 'pictures' | 'shopping' | 'sunset' | 'together'
-export type DayId = 'friday' | 'saturday' | 'sunday' | 'other'
+export type DayId = 'saturday' | 'sunday' | 'other'
 
 export interface Option<Id extends string = string> {
   id: Id

@@ -83,6 +83,7 @@ export const placeDetails: Partial<Record<PlaceId, PlaceDetails>> = {
           { id: 'lights', emoji: '🎄', label: 'Walk around & talking' },
           { id: 'dessert', emoji: '🍰', label: 'Grab dessert / coffee' },
           { id: 'movie', emoji: '🎥', label: 'Movie' },
+          { id: 'homestay', emoji: '🤗', label: 'Me' },
         ],
         note: { label: 'Another idea?', placeholder: 'We could also…' },
         // Picking "movie" opens the film list right under it.
@@ -133,7 +134,6 @@ export const activityOptions: Option<ActivityId>[] = [
 ]
 
 export const dayOptions: Option<DayId>[] = [
-  { id: 'friday', label: 'Friday' },
   { id: 'saturday', label: 'Saturday' },
   { id: 'sunday', label: 'Sunday' },
   { id: 'other', label: 'Another day' },

@@ -6,12 +6,8 @@ const toISO = (d: Date) =>
 
 export const todayISO = () => toISO(new Date())
 
-/** The furthest date that can be picked: one year from today. */
-export function maxDateISO() {
-  const d = new Date()
-  d.setFullYear(d.getFullYear() + 1)
-  return toISO(d)
-}
+/** The furthest date that can be picked: 31 December of the current year. */
+export const maxDateISO = () => `${new Date().getFullYear()}-12-31`
 
 /** True only for days that exist, so "2027-02-31" is refused. */
 export function isCalendarDate(value: string) {
@@ -29,5 +25,5 @@ export function dateProblem(value: string): string | undefined {
   if (!value) return 'Choose a date.'
   if (!isCalendarDate(value)) return INCOMPLETE_DATE
   if (value < todayISO()) return 'That day has passed. Choose today or later.'
-  if (value > maxDateISO()) return 'That’s more than a year away. Choose a sooner day.'
+  if (value > maxDateISO()) return 'Choose a day before the end of this year.'
 }
