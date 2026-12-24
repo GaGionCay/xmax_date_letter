@@ -21,7 +21,7 @@ export default function MusicToggle({ playing, failed, onToggle }: Props) {
         title={playing ? 'Mute music' : 'Play music'}
         className={`${float} top-3 grid size-11 place-items-center rounded-full bg-paper/90 text-xl hover:scale-105`}
       >
-        <span aria-hidden="true">{playing ? '🎵' : '🔇'}</span>
+        <span aria-hidden="true">{playing ? '🔊' : '🔇'}</span>
       </button>
       {/* Always present, so screen readers hear the message when it appears. */}
       <div role="status">
