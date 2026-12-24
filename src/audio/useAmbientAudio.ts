@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { createMusicPlayer } from './songPlayer'
+import { createMusicPlayer, type MusicStatus } from './songPlayer'
 
 const PREF_KEY = 'date-invitation:music'
 
@@ -20,36 +20,25 @@ function savePref(on: boolean) {
 }
 
 export function useAmbientAudio() {
-  const [player] = useState(createMusicPlayer)
-  const [playing, setPlaying] = useState(false)
+  const [status, setStatus] = useState<MusicStatus>('off')
+  const [player] = useState(() => createMusicPlayer(setStatus))
   const [optedOut, setOptedOut] = useState(savedOff)
+  const playing = status === 'on'
 
   useEffect(() => () => player.dispose(), [player])
 
-  const play = useCallback(() => {
-    try {
-      player.start()
-      setPlaying(true)
-    } catch {
-      setPlaying(false) // Web Audio is unavailable; the app carries on silently.
-    }
-  }, [player])
-
+  /** Also the retry after a failure. */
   const toggle = useCallback(() => {
     savePref(!playing)
     setOptedOut(playing)
-    if (playing) {
-      player.stop()
-      setPlaying(false)
-    } else {
-      play()
-    }
-  }, [playing, play, player])
+    if (playing) player.stop()
+    else player.start()
+  }, [playing, player])
 
   /** Starts the music unless the visitor has turned it off before. */
   const autoStart = useCallback(() => {
-    if (!optedOut) play()
-  }, [optedOut, play])
+    if (!optedOut) player.start()
+  }, [optedOut, player])
 
-  return { playing, toggle, autoStart }
+  return { playing, failed: status === 'error', toggle, autoStart }
 }

@@ -35,7 +35,7 @@ export default function App() {
 
   return (
     <>
-      <MusicToggle playing={music.playing} onToggle={music.toggle} />
+      <MusicToggle playing={music.playing} failed={music.failed} onToggle={music.toggle} />
       <CabinScene step={step} />
       {/* Its own layer above the scene, so the background can never cover a page. */}
       <div key={step} className="relative z-10 animate-fade">

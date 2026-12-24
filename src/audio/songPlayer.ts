@@ -1,85 +1,76 @@
-import { createLoveSynth, type AmbientEngine } from './loveSynth'
-
-// The file lives in public/audio/. Encoding covers its spaces, emojis and accents.
+// The only background music. The file lives in public/audio/; encoding the name
+// (one path segment) covers its spaces, emojis and accents.
 const SONG_FILE =
   'Cozy Christmas Bookstore Café 🎄 1 Hour Holiday Jazz 🎁 Fireplace Ambience _ Study Music _ Work Aid.mp4'
 const SONG_URL = `${import.meta.env.BASE_URL}audio/${encodeURIComponent(SONG_FILE)}`
 
-const SONG_VOLUME = 0.35
+/** Gain over the file's own level. The limiter below keeps the peaks from clipping. */
+const BOOST = 1.8
 const FADE_SECONDS = 1.5
-const STEP_MS = 50
 
-/** False on iOS, where only the hardware buttons change an element's volume. */
-function volumeIsAdjustable() {
-  const probe = new Audio()
-  probe.volume = 0.5
-  return probe.volume === 0.5
-}
+export type MusicStatus = 'off' | 'on' | 'error'
 
 /**
- * Plays the song, or the built-in synth if the file can't be loaded or played.
- * Nothing is downloaded until the first start().
+ * Plays the song, looped: element → gain (fade and boost) → limiter → speakers.
+ * The gain node also makes fades work on iOS, which ignores an element's volume.
+ * Nothing is created or downloaded until the first start().
  */
-export function createMusicPlayer(): AmbientEngine & { dispose(): void } {
+export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
   let ctx: AudioContext | undefined
   let audio: HTMLAudioElement | undefined
-  let gain: GainNode | undefined // only where the element's own volume is fixed
-  let fader: ReturnType<typeof setInterval> | undefined
+  let gain: GainNode | undefined
   let pauseTimer: ReturnType<typeof setTimeout> | undefined
   let wanted = false
-  let failed = false
-
-  const context = () => (ctx ??= new AudioContext())
-  const synth = createLoveSynth(context)
 
   /** Moves from the current level to `target`, so a fade can be reversed midway. */
   function fadeTo(target: number) {
-    clearInterval(fader)
-    if (gain && ctx) {
-      const now = ctx.currentTime
-      const current = gain.gain.value
-      gain.gain.cancelScheduledValues(now)
-      gain.gain.setValueAtTime(current, now)
-      gain.gain.linearRampToValueAtTime(target, now + FADE_SECONDS)
-    } else if (audio) {
-      const element = audio
-      const from = element.volume
-      const began = performance.now()
-      fader = setInterval(() => {
-        const progress = Math.min(1, (performance.now() - began) / (FADE_SECONDS * 1000))
-        element.volume = from + (target - from) * progress
-        if (progress === 1) clearInterval(fader)
-      }, STEP_MS)
-    }
+    if (!ctx || !gain) return
+    const now = ctx.currentTime
+    const current = gain.gain.value
+    gain.gain.cancelScheduledValues(now)
+    gain.gain.setValueAtTime(current, now)
+    gain.gain.linearRampToValueAtTime(target, now + FADE_SECONDS)
   }
 
-  function useSynth() {
-    if (failed) return
-    failed = true
-    clearInterval(fader)
+  function fail(reason: unknown) {
+    if (!wanted) return
+    console.warn('Music failed:', reason, SONG_URL)
+    wanted = false
     audio?.pause()
-    if (wanted) synth.start()
+    onStatus('error')
   }
 
-  function load() {
+  function load(context: AudioContext) {
     const element = new Audio()
     // Not "none": some WebKit builds then stay stuck when resumed after a pause.
-    // Nothing downloads early anyway, as the element is only made on the first tap.
-    element.preload = 'auto'
+    element.preload = 'metadata'
     element.loop = true
     element.src = SONG_URL
-    element.addEventListener('error', useSynth)
+
+    const fadeGain = context.createGain()
+    fadeGain.gain.value = 0
+    const limiter = context.createDynamicsCompressor()
+    limiter.threshold.value = -6
+    limiter.knee.value = 6
+    limiter.ratio.value = 20
+    limiter.attack.value = 0.003
+    limiter.release.value = 0.25
+    context.createMediaElementSource(element).connect(fadeGain).connect(limiter).connect(context.destination)
+    gain = fadeGain
+
+    element.addEventListener('error', () => fail(element.error?.message || element.error?.code))
     // Fade in once sound is really coming, however long the download took.
     element.addEventListener('playing', () => {
-      if (wanted) fadeTo(SONG_VOLUME)
+      if (wanted) fadeTo(BOOST)
     })
-    if (volumeIsAdjustable()) {
-      element.volume = 0
-    } else {
-      gain = context().createGain()
-      gain.gain.value = 0
-      context().createMediaElementSource(element).connect(gain).connect(context().destination)
-    }
+    // Paused from outside the app (media keys, unplugged headphones, a call).
+    element.addEventListener('pause', () => {
+      if (!wanted || element.error) return
+      wanted = false
+      fadeGain.gain.cancelScheduledValues(0)
+      fadeGain.gain.value = 0
+      onStatus('off')
+    })
     return element
   }
 
@@ -88,23 +79,24 @@ export function createMusicPlayer(): AmbientEngine & { dispose(): void } {
     start() {
       wanted = true
       clearTimeout(pauseTimer)
-      // Unlocked inside the tap, so the synth can still start later as a fallback.
-      void context().resume().catch(() => {})
-      if (failed) return synth.start()
+      onStatus('on')
       try {
-        audio ??= load()
-        if (!audio.paused) return fadeTo(SONG_VOLUME)
+        ctx ??= new AudioContext()
+        void ctx.resume().catch(() => {})
+        audio ??= load(ctx)
+        if (audio.error) audio.load() // retry after a failed download
+        if (!audio.paused) return fadeTo(BOOST)
         audio.play().catch((error: unknown) => {
           // AbortError only means it was paused again before it had loaded.
-          if (!(error instanceof DOMException && error.name === 'AbortError')) useSynth()
+          if (!(error instanceof DOMException && error.name === 'AbortError')) fail(error)
         })
-      } catch {
-        useSynth()
+      } catch (error) {
+        fail(error)
       }
     },
     stop() {
       wanted = false
-      if (failed) return synth.stop()
+      onStatus('off')
       fadeTo(0)
       clearTimeout(pauseTimer)
       pauseTimer = setTimeout(() => {
@@ -114,10 +106,8 @@ export function createMusicPlayer(): AmbientEngine & { dispose(): void } {
     },
     dispose() {
       wanted = false
-      clearInterval(fader)
       clearTimeout(pauseTimer)
       audio?.pause()
-      synth.dispose() // closes the shared context if the synth ever ran
       if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {})
       ctx = audio = gain = undefined
     },

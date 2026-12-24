@@ -10,7 +10,7 @@ npm run build    # type-check + production build
 
 - Text and options: `src/data/dateOptions.ts`
 - Photos: put yours in `src/assets/` and change the imports at the top of that file
-- Music: the file in `public/audio/`, played by `src/audio/songPlayer.ts`. If it cannot load or play, the synth in `src/audio/loveSynth.ts` takes over
+- Music: the file in `public/audio/`, played by `src/audio/songPlayer.ts`. If it cannot load or play, a retry button appears under the music toggle
 - Start over: the **↺ Start over** button (bottom left, only under `npm run dev`), or open `http://localhost:5173/?reset`
 - A new tab always begins at the envelope; reloading keeps the current page; choices are kept either way
 
