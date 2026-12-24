@@ -35,10 +35,22 @@ export function useAmbientAudio() {
     else player.start()
   }, [playing, player])
 
-  /** Starts the music unless the visitor has turned it off before. */
-  const autoStart = useCallback(() => {
-    if (!optedOut) player.start()
+  // Play on arrival, or on the first tap or key press if the browser insists,
+  // unless the visitor turned the music off before.
+  useEffect(() => {
+    if (optedOut) return
+    void player.startIfAllowed()
+    const onGesture = (event: Event) => {
+      // The music button handles itself.
+      if (!(event.target as Element).closest('[data-music]')) player.startOnGesture()
+    }
+    window.addEventListener('click', onGesture, true)
+    window.addEventListener('keydown', onGesture, true)
+    return () => {
+      window.removeEventListener('click', onGesture, true)
+      window.removeEventListener('keydown', onGesture, true)
+    }
   }, [optedOut, player])
 
-  return { playing, failed: status === 'error', toggle, autoStart }
+  return { playing, failed: status === 'error', toggle }
 }

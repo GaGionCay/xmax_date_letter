@@ -39,7 +39,7 @@ export default function App() {
       <CabinScene step={step} />
       {/* Its own layer above the scene, so the background can never cover a page. */}
       <div key={step} className="relative z-10 animate-fade">
-        {step === 'welcome' && <WelcomePage onOpen={music.autoStart} onOpened={openLetter} />}
+        {step === 'welcome' && <WelcomePage onOpened={openLetter} />}
         {step === 'letter' && <LetterPage onContinue={() => goTo('options')} />}
         {step === 'options' && (
           <DateOptionsPage selections={selections} onChange={update} onConfirm={() => setState((s) => ({ ...s, step: 'confirmation', submitted: true }))} />

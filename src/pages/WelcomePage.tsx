@@ -4,11 +4,10 @@ import HollyCorners from '../components/HollyCorners'
 import { welcomeCopy } from '../data/dateOptions'
 
 interface Props {
-  onOpen: () => void
   onOpened: () => void
 }
 
-export default function WelcomePage({ onOpen, onOpened }: Props) {
+export default function WelcomePage({ onOpened }: Props) {
   const [opening, setOpening] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
@@ -47,7 +46,6 @@ export default function WelcomePage({ onOpen, onOpened }: Props) {
           className="btn-primary mt-4 short:mt-3"
           disabled={opening}
           onClick={() => {
-            onOpen() // must run inside the click so the browser allows audio
             setOpening(true)
           }}
         >

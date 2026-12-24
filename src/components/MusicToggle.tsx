@@ -12,7 +12,7 @@ export default function MusicToggle({ playing, failed, onToggle }: Props) {
   const float = `float-button ${hidden ? 'float-hidden-up' : ''} fixed right-3 z-50 border border-petal shadow-md focus-visible:outline-2 focus-visible:outline-rose`
 
   return (
-    <>
+    <div data-music>
       <button
         type="button"
         onClick={onToggle}
@@ -35,6 +35,6 @@ export default function MusicToggle({ playing, failed, onToggle }: Props) {
           </button>
         )}
       </div>
-    </>
+    </div>
   )
 }

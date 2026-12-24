@@ -13,7 +13,7 @@ export type MusicStatus = 'off' | 'on' | 'error'
 /**
  * Plays the song, looped: element → gain (fade and boost) → limiter → speakers.
  * The gain node also makes fades work on iOS, which ignores an element's volume.
- * Nothing is created or downloaded until the first start().
+ * Nothing is created or downloaded until a start method is called.
  */
 export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
   let ctx: AudioContext | undefined
@@ -21,6 +21,7 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
   let gain: GainNode | undefined
   let pauseTimer: ReturnType<typeof setTimeout> | undefined
   let wanted = false
+  let settled = false // it has played, or the visitor has chosen: stop auto-starting
 
   /** Moves from the current level to `target`, so a fade can be reversed midway. */
   function fadeTo(target: number) {
@@ -61,6 +62,7 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
     element.addEventListener('error', () => fail(element.error?.message || element.error?.code))
     // Fade in once sound is really coming, however long the download took.
     element.addEventListener('playing', () => {
+      settled = true
       if (wanted) fadeTo(BOOST)
     })
     // Paused from outside the app (media keys, unplugged headphones, a call).
@@ -74,7 +76,13 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
     return element
   }
 
-  return {
+  /** The browser wants a tap first: not a failure, so no retry message. */
+  function blocked() {
+    wanted = false
+    onStatus('off')
+  }
+
+  const player = {
     /** Call from a click or tap, or the browser will keep the audio blocked. */
     start() {
       wanted = true
@@ -88,13 +96,28 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
         if (!audio.paused) return fadeTo(BOOST)
         audio.play().catch((error: unknown) => {
           // AbortError only means it was paused again before it had loaded.
-          if (!(error instanceof DOMException && error.name === 'AbortError')) fail(error)
+          const name = error instanceof DOMException ? error.name : ''
+          if (name === 'NotAllowedError') blocked()
+          else if (name !== 'AbortError') fail(error)
         })
       } catch (error) {
         fail(error)
       }
     },
+    /** Starts on page load where the browser allows sound before any tap. */
+    async startIfAllowed() {
+      if (settled) return
+      const context = (ctx ??= new AudioContext())
+      // While sound is blocked, resume() never settles, so don't wait on it for long.
+      await Promise.race([context.resume().catch(() => {}), new Promise((done) => setTimeout(done, 300))])
+      if (context === ctx && context.state === 'running' && !settled) player.start()
+    },
+    /** For any tap or key press: starts the music if it has not played yet. */
+    startOnGesture() {
+      if (!settled && !audio?.error) player.start()
+    },
     stop() {
+      settled = true
       wanted = false
       onStatus('off')
       fadeTo(0)
@@ -105,11 +128,13 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
       }, (FADE_SECONDS + 0.1) * 1000)
     },
     dispose() {
-      wanted = false
+      wanted = settled = false
       clearTimeout(pauseTimer)
       audio?.pause()
       if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {})
       ctx = audio = gain = undefined
     },
   }
+
+  return player
 }
