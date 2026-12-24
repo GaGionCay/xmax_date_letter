@@ -10,7 +10,7 @@ npm run build    # type-check + production build
 
 - Text and options: `src/data/dateOptions.ts`
 - Photos: put yours in `src/assets/` and change the imports at the top of that file
-- Music: the file in `public/audio/`, played by `src/audio/songPlayer.ts`. If it cannot load or play, a retry button appears under the music toggle
+- Music: the file in `public/audio/`, played by `src/audio/songPlayer.ts`. If it cannot load or play, a retry button appears under the music toggle. It starts on arrival, or on the first tap or key press if the browser blocks sound; muting lasts for the tab’s session
 - Start over: the **↺ Start over** button (bottom left, only under `npm run dev`), or open `http://localhost:5173/?reset`
 - A new tab always begins at the envelope; reloading keeps the current page; choices are kept either way
 

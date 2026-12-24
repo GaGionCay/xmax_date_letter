@@ -92,7 +92,7 @@ function resetIfAsked() {
   const url = new URL(location.href)
   if (!url.searchParams.has('reset')) return
   localStorage.removeItem(STORAGE_KEY)
-  localStorage.removeItem('date-invitation:music')
+  sessionStorage.removeItem('date-invitation:music')
   sessionStorage.removeItem(STEP_KEY)
   url.searchParams.delete('reset')
   history.replaceState(null, '', url)

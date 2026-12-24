@@ -15,7 +15,10 @@ export type MusicStatus = 'off' | 'on' | 'error'
  * The gain node also makes fades work on iOS, which ignores an element's volume.
  * Nothing is created or downloaded until a start method is called.
  */
-export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
+export function createMusicPlayer(
+  onStatus: (status: MusicStatus) => void,
+  onSettled: () => void, // auto-starting is over
+) {
   let ctx: AudioContext | undefined
   let audio: HTMLAudioElement | undefined
   let gain: GainNode | undefined
@@ -31,6 +34,11 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
     gain.gain.cancelScheduledValues(now)
     gain.gain.setValueAtTime(current, now)
     gain.gain.linearRampToValueAtTime(target, now + FADE_SECONDS)
+  }
+
+  function settle() {
+    settled = true
+    onSettled()
   }
 
   function fail(reason: unknown) {
@@ -62,7 +70,7 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
     element.addEventListener('error', () => fail(element.error?.message || element.error?.code))
     // Fade in once sound is really coming, however long the download took.
     element.addEventListener('playing', () => {
-      settled = true
+      settle()
       if (wanted) fadeTo(BOOST)
     })
     // Paused from outside the app (media keys, unplugged headphones, a call).
@@ -114,10 +122,12 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void) {
     },
     /** For any tap or key press: starts the music if it has not played yet. */
     startOnGesture() {
+      // A finger touching down (or a scroll) doesn't unlock sound; lifting it does.
+      if (navigator.userActivation?.isActive === false) return
       if (!settled && !audio?.error) player.start()
     },
     stop() {
-      settled = true
+      settle()
       wanted = false
       onStatus('off')
       fadeTo(0)

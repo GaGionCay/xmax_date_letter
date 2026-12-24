@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createMusicPlayer, type MusicStatus } from './songPlayer'
 
+// Kept for this tab only, so every new visit tries to play.
 const PREF_KEY = 'date-invitation:music'
 
 function savedOff() {
   try {
-    return localStorage.getItem(PREF_KEY) === 'off'
+    return sessionStorage.getItem(PREF_KEY) === 'off'
   } catch {
     return false
   }
@@ -13,7 +14,7 @@ function savedOff() {
 
 function savePref(on: boolean) {
   try {
-    localStorage.setItem(PREF_KEY, on ? 'on' : 'off')
+    sessionStorage.setItem(PREF_KEY, on ? 'on' : 'off')
   } catch {
     // Without storage the choice lasts until reload.
   }
@@ -21,7 +22,8 @@ function savePref(on: boolean) {
 
 export function useAmbientAudio() {
   const [status, setStatus] = useState<MusicStatus>('off')
-  const [player] = useState(() => createMusicPlayer(setStatus))
+  const [settled, setSettled] = useState(false)
+  const [player] = useState(() => createMusicPlayer(setStatus, () => setSettled(true)))
   const [optedOut, setOptedOut] = useState(savedOff)
   const playing = status === 'on'
 
@@ -35,22 +37,19 @@ export function useAmbientAudio() {
     else player.start()
   }, [playing, player])
 
-  // Play on arrival, or on the first tap or key press if the browser insists,
-  // unless the visitor turned the music off before.
+  // Play on arrival, or on the first gesture if the browser insists, unless
+  // the visitor has muted the music.
   useEffect(() => {
-    if (optedOut) return
+    if (optedOut || settled) return
     void player.startIfAllowed()
     const onGesture = (event: Event) => {
       // The music button handles itself.
       if (!(event.target as Element).closest('[data-music]')) player.startOnGesture()
     }
-    window.addEventListener('click', onGesture, true)
-    window.addEventListener('keydown', onGesture, true)
-    return () => {
-      window.removeEventListener('click', onGesture, true)
-      window.removeEventListener('keydown', onGesture, true)
-    }
-  }, [optedOut, player])
+    const events = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']
+    events.forEach((type) => window.addEventListener(type, onGesture, { capture: true, passive: true }))
+    return () => events.forEach((type) => window.removeEventListener(type, onGesture, { capture: true }))
+  }, [optedOut, settled, player])
 
   return { playing, failed: status === 'error', toggle }
 }
